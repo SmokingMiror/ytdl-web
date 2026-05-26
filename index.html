@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>YTDL — YouTube Downloader</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet" />
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg:#0b0c0e; --surface:#111317; --surface2:#181b20;
+    --border:#252830; --border2:#2e3340;
+    --text:#e8eaf0; --muted:#6b7280;
+    --accent:#ff3c3c; --accent2:#ff6b35;
+    --green:#22c55e; --yellow:#f59e0b;
+    --mono:'Space Mono',monospace; --sans:'DM Sans',sans-serif; --r:6px;
+  }
+  html { scroll-behavior:smooth; }
+  body { background:var(--bg); color:var(--text); font-family:var(--sans); font-size:14px; line-height:1.5; min-height:100vh; overflow-x:hidden; }
+  body::before { content:''; position:fixed; inset:0; background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E"); pointer-events:none; z-index:0; opacity:0.6; }
+  .app { position:relative; z-index:1; max-width:900px; margin:0 auto; padding:0 20px 80px; }
+
+  header { display:flex; align-items:center; justify-content:space-between; padding:32px 0 28px; border-bottom:1px solid var(--border); }
+  .logo { display:flex; align-items:center; gap:12px; }
+  .logo-icon { width:36px; height:36px; background:var(--accent); border-radius:8px; display:grid; place-items:center; flex-shrink:0; }
+  .logo-icon svg { width:18px; height:18px; fill:white; }
+  .logo-text { font-family:var(--mono); font-size:18px; font-weight:700; letter-spacing:-0.5px; }
+  .logo-text span { color:var(--accent); }
+  .header-pill { font-family:var(--mono); font-size:10px; letter-spacing:1.5px; color:var(--muted); background:var(--surface); border:1px solid var(--border); padding:4px 10px; border-radius:100px; text-transform:uppercase; }
+
+  .tabs { display:flex; gap:2px; padding:20px 0 0; }
+  .tab { font-family:var(--mono); font-size:12px; letter-spacing:0.5px; text-transform:uppercase; padding:8px 18px; border-radius:var(--r) var(--r) 0 0; background:none; border:1px solid transparent; border-bottom:none; color:var(--muted); cursor:pointer; transition:all 0.15s; position:relative; bottom:-1px; }
+  .tab:hover { color:var(--text); }
+  .tab.active { background:var(--surface); border-color:var(--border); color:var(--accent); }
+
+  .panel-container { background:var(--surface); border:1px solid var(--border); border-radius:0 var(--r) var(--r) var(--r); padding:24px; }
+  .panel { display:none; }
+  .panel.active { display:block; }
+
+  .input-row { display:flex; gap:8px; align-items:stretch; }
+  .input-wrap { flex:1; position:relative; }
+  .input-wrap .icon { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; }
+  input[type="text"], textarea { width:100%; background:var(--bg); border:1px solid var(--border2); border-radius:var(--r); color:var(--text); font-family:var(--mono); font-size:13px; padding:11px 14px 11px 38px; outline:none; transition:border-color 0.15s; }
+  input[type="text"]:focus, textarea:focus { border-color:var(--accent); }
+  input[type="text"]::placeholder, textarea::placeholder { color:var(--muted); }
+  textarea { padding-left:14px; resize:vertical; min-height:110px; font-size:12px; line-height:1.7; }
+
+  .btn { display:inline-flex; align-items:center; gap:7px; font-family:var(--mono); font-size:12px; font-weight:700; letter-spacing:0.5px; text-transform:uppercase; padding:11px 18px; border-radius:var(--r); border:none; cursor:pointer; transition:all 0.15s; white-space:nowrap; text-decoration:none; }
+  .btn:disabled { opacity:0.4; cursor:not-allowed; }
+  .btn-primary { background:var(--accent); color:white; }
+  .btn-primary:hover:not(:disabled) { background:#e62e2e; }
+  .btn-ghost { background:var(--surface2); color:var(--text); border:1px solid var(--border2); }
+  .btn-ghost:hover:not(:disabled) { border-color:var(--accent); color:var(--accent); }
+  .btn-sm { font-size:11px; padding:6px 12px; }
+
+  .options-row { display:flex; gap:10px; margin-top:12px; flex-wrap:wrap; }
+  .select-wrap { position:relative; }
+  select { appearance:none; background:var(--bg); border:1px solid var(--border2); border-radius:var(--r); color:var(--text); font-family:var(--mono); font-size:12px; padding:8px 32px 8px 12px; cursor:pointer; outline:none; transition:border-color 0.15s; }
+  select:focus { border-color:var(--accent); }
+  .select-wrap::after { content:'▾'; position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--muted); pointer-events:none; font-size:11px; }
+
+  .section-label { display:flex; align-items:center; gap:10px; font-family:var(--mono); font-size:10px; letter-spacing:1.5px; text-transform:uppercase; color:var(--muted); margin:20px 0 12px; }
+  .section-label::after { content:''; flex:1; height:1px; background:var(--border); }
+
+  .video-list-header { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .video-count { font-family:var(--mono); font-size:11px; color:var(--muted); }
+  .select-actions { display:flex; gap:6px; }
+  .video-list { display:flex; flex-direction:column; gap:6px; max-height:480px; overflow-y:auto; }
+  .video-list::-webkit-scrollbar { width:4px; }
+  .video-list::-webkit-scrollbar-track { background:var(--bg); }
+  .video-list::-webkit-scrollbar-thumb { background:var(--border2); border-radius:2px; }
+
+  .video-item { display:flex; align-items:center; gap:12px; padding:10px 12px; background:var(--bg); border:1px solid var(--border); border-radius:var(--r); cursor:pointer; transition:all 0.12s; user-select:none; }
+  .video-item:hover { border-color:var(--border2); }
+  .video-item.selected { border-color:var(--accent); background:rgba(255,60,60,0.05); }
+  .video-check { width:18px; height:18px; flex-shrink:0; border:1.5px solid var(--border2); border-radius:4px; display:grid; place-items:center; transition:all 0.12s; }
+  .video-item.selected .video-check { background:var(--accent); border-color:var(--accent); }
+  .video-check svg { width:10px; height:10px; fill:white; display:none; }
+  .video-item.selected .video-check svg { display:block; }
+  .video-thumb { width:80px; height:46px; flex-shrink:0; border-radius:4px; object-fit:cover; background:var(--surface2); }
+  .video-thumb-placeholder { width:80px; height:46px; flex-shrink:0; border-radius:4px; background:var(--surface2); display:grid; place-items:center; color:var(--muted); }
+  .video-info { flex:1; min-width:0; }
+  .video-title { font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; line-height:1.3; }
+  .video-meta { font-family:var(--mono); font-size:10px; color:var(--muted); margin-top:3px; }
+
+  .queue-list { display:flex; flex-direction:column; gap:8px; }
+  .queue-item { background:var(--bg); border:1px solid var(--border); border-radius:var(--r); padding:12px 14px; transition:border-color 0.2s; }
+  .queue-item.done { border-color:rgba(34,197,94,0.4); }
+  .queue-item.error { border-color:rgba(255,60,60,0.4); }
+  .queue-item.downloading { border-color:rgba(255,107,53,0.4); }
+  .queue-row { display:flex; align-items:center; gap:10px; }
+  .queue-title { flex:1; min-width:0; font-size:13px; font-weight:500; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .queue-status { font-family:var(--mono); font-size:10px; letter-spacing:0.5px; text-transform:uppercase; flex-shrink:0; }
+  .queue-status.queued { color:var(--muted); }
+  .queue-status.downloading { color:var(--accent2); }
+  .queue-status.processing { color:var(--yellow); }
+  .queue-status.done { color:var(--green); }
+  .queue-status.error { color:var(--accent); }
+  .progress-bar { height:3px; background:var(--border); border-radius:2px; margin-top:8px; overflow:hidden; }
+  .progress-fill { height:100%; background:linear-gradient(90deg,var(--accent),var(--accent2)); border-radius:2px; transition:width 0.3s ease; }
+  .progress-fill.done { background:var(--green); }
+  .progress-fill.error { background:var(--accent); }
+  .queue-actions { display:flex; gap:6px; margin-top:8px; }
+
+  .empty-state { text-align:center; padding:40px 20px; color:var(--muted); }
+  .empty-state svg { opacity:0.3; margin-bottom:12px; }
+  .empty-state p { font-size:13px; }
+
+  #toast-container { position:fixed; bottom:24px; right:24px; z-index:1000; display:flex; flex-direction:column; gap:8px; }
+  .toast { font-family:var(--mono); font-size:12px; padding:10px 16px; border-radius:var(--r); background:var(--surface2); border:1px solid var(--border2); color:var(--text); animation:slideIn 0.2s ease; max-width:320px; }
+  .toast.error { border-color:var(--accent); color:var(--accent); }
+  .toast.success { border-color:var(--green); color:var(--green); }
+  @keyframes slideIn { from{transform:translateX(20px);opacity:0} to{transform:translateX(0);opacity:1} }
+  .spinner { width:14px; height:14px; border:2px solid var(--border2); border-top-color:var(--accent); border-radius:50%; animation:spin 0.6s linear infinite; flex-shrink:0; }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  .pulse-dot { width:7px; height:7px; border-radius:50%; background:var(--green); animation:pulse 1.4s ease-in-out infinite; flex-shrink:0; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.8)} }
+  .hint { font-size:12px; color:var(--muted); margin-top:8px; line-height:1.6; }
+  .hint code { font-family:var(--mono); background:var(--bg); padding:1px 5px; border-radius:3px; border:1px solid var(--border); font-size:11px; color:var(--text); }
+  @media(max-width:600px){ .input-row{flex-direction:column} .options-row{flex-direction:column} .video-thumb,.video-thumb-placeholder{display:none} }
+</style>
+</head>
+<body>
+<div id="toast-container"></div>
+<div class="app">
+  <header>
+    <div class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24"><path d="M10 15.5l6-3.5-6-3.5v7zM12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z"/></svg>
+      </div>
+      <span class="logo-text">YT<span>DL</span></span>
+    </div>
+    <span class="header-pill">Hackathon Build</span>
+  </header>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('single')">Single / URL</button>
+    <button class="tab" onclick="switchTab('bulk')">Bulk URLs</button>
+    <button class="tab" onclick="switchTab('channel')">Channel / Playlist</button>
+    <button class="tab" onclick="switchTab('queue')">Queue <span id="queue-badge" style="display:none;background:var(--accent);color:white;border-radius:100px;font-size:10px;padding:1px 6px;margin-left:4px;"></span></button>
+  </div>
+
+  <div class="panel-container">
+
+    <!-- Single -->
+    <div id="panel-single" class="panel active">
+      <div class="input-row">
+        <div class="input-wrap">
+          <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+          <input type="text" id="single-url" placeholder="Paste YouTube URL or search term…" />
+        </div>
+        <button class="btn btn-primary" onclick="resolveSingle(event)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z"/></svg>
+          Resolve
+        </button>
+      </div>
+      <div class="options-row">
+        <div class="select-wrap"><select id="single-container"><option value="mp4">MP4 (Video)</option><option value="webm">WebM (Video)</option><option value="mp3">MP3 (Audio)</option><option value="m4a">M4A (Audio)</option><option value="ogg">OGG (Audio)</option></select></div>
+        <div class="select-wrap"><select id="single-quality"><option value="highest">Highest Quality</option><option value="1080p">Up to 1080p</option><option value="720p">Up to 720p</option><option value="480p">Up to 480p</option><option value="360p">Up to 360p</option><option value="lowest">Lowest Quality</option></select></div>
+      </div>
+      <div id="single-results" style="display:none;">
+        <div class="section-label">Result</div>
+        <div id="single-video-card"></div>
+        <div style="margin-top:14px;">
+          <button class="btn btn-primary" onclick="downloadSingleResult()">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg>
+            Download
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bulk -->
+    <div id="panel-bulk" class="panel">
+      <textarea id="bulk-urls" placeholder="Paste one YouTube URL per line…&#10;https://youtube.com/watch?v=abc123&#10;https://youtu.be/def456"></textarea>
+      <p class="hint">One URL per line. Supports <code>youtube.com/watch?v=</code> and <code>youtu.be/</code> links.</p>
+      <div class="options-row" style="margin-top:14px;">
+        <div class="select-wrap"><select id="bulk-container"><option value="mp4">MP4 (Video)</option><option value="webm">WebM (Video)</option><option value="mp3">MP3 (Audio)</option><option value="m4a">M4A (Audio)</option><option value="ogg">OGG (Audio)</option></select></div>
+        <div class="select-wrap"><select id="bulk-quality"><option value="highest">Highest Quality</option><option value="1080p">Up to 1080p</option><option value="720p">Up to 720p</option><option value="480p">Up to 480p</option><option value="360p">Up to 360p</option><option value="lowest">Lowest Quality</option></select></div>
+        <button class="btn btn-primary" onclick="resolveBulk(event)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z"/></svg>
+          Resolve All
+        </button>
+      </div>
+      <div id="bulk-results" style="display:none;">
+        <div class="section-label">Videos Found</div>
+        <div class="video-list-header">
+          <span class="video-count" id="bulk-count">0 videos</span>
+          <div class="select-actions">
+            <button class="btn btn-ghost btn-sm" onclick="selectAllBulk(true)">Select All</button>
+            <button class="btn btn-ghost btn-sm" onclick="selectAllBulk(false)">None</button>
+          </div>
+        </div>
+        <div class="video-list" id="bulk-video-list"></div>
+        <div style="margin-top:14px;display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-primary" onclick="downloadSelected('bulk')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg>
+            Download Selected
+          </button>
+          <span id="bulk-sel-count" class="video-count"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Channel -->
+    <div id="panel-channel" class="panel">
+      <div class="input-row">
+        <div class="input-wrap">
+          <span class="icon"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/></svg></span>
+          <input type="text" id="channel-url" placeholder="Channel URL, playlist URL, or @handle…" />
+        </div>
+        <button class="btn btn-primary" onclick="resolveChannel(event)">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M9.5 3A6.5 6.5 0 0 1 16 9.5c0 1.61-.59 3.09-1.56 4.23l.27.27h.79l5 5-1.5 1.5-5-5v-.79l-.27-.27A6.516 6.516 0 0 1 9.5 16 6.5 6.5 0 0 1 3 9.5 6.5 6.5 0 0 1 9.5 3m0 2C7 5 5 7 5 9.5S7 14 9.5 14 14 12 14 9.5 12 5 9.5 5z"/></svg>
+          Load
+        </button>
+      </div>
+      <div class="options-row">
+        <div class="select-wrap"><select id="channel-container"><option value="mp4">MP4 (Video)</option><option value="webm">WebM (Video)</option><option value="mp3">MP3 (Audio)</option><option value="m4a">M4A (Audio)</option><option value="ogg">OGG (Audio)</option></select></div>
+        <div class="select-wrap"><select id="channel-quality"><option value="highest">Highest Quality</option><option value="1080p">Up to 1080p</option><option value="720p">Up to 720p</option><option value="480p">Up to 480p</option><option value="360p">Up to 360p</option><option value="lowest">Lowest Quality</option></select></div>
+      </div>
+      <div id="channel-results" style="display:none;">
+        <div class="section-label"><span id="channel-title">Videos</span></div>
+        <div class="video-list-header">
+          <span class="video-count" id="channel-count">0 videos</span>
+          <div class="select-actions">
+            <button class="btn btn-ghost btn-sm" onclick="selectAllChannel(true)">Select All</button>
+            <button class="btn btn-ghost btn-sm" onclick="selectAllChannel(false)">None</button>
+          </div>
+        </div>
+        <div class="video-list" id="channel-video-list"></div>
+        <div style="margin-top:14px;display:flex;gap:8px;align-items:center;">
+          <button class="btn btn-primary" onclick="downloadSelected('channel')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg>
+            Download Selected
+          </button>
+          <span id="channel-sel-count" class="video-count"></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Queue -->
+    <div id="panel-queue" class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <div class="pulse-dot" id="queue-dot" style="display:none;"></div>
+          <span style="font-family:var(--mono);font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;" id="queue-status-label">No downloads</span>
+        </div>
+        <button class="btn btn-ghost btn-sm" onclick="clearDone()">Clear Finished</button>
+      </div>
+      <div class="queue-list" id="queue-list">
+        <div class="empty-state">
+          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <p>Downloads will appear here</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:5000/api';
+let singleVideo = null;
+let bulkVideos = [];
+let channelVideos = [];
+let activeJobs = {};
+let pollTimer = null;
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => {
+    t.classList.toggle('active', ['single','bulk','channel','queue'][i] === name);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + name).classList.add('active');
+}
+
+function toast(msg, type='') {
+  const el = document.createElement('div');
+  el.className = 'toast' + (type ? ' ' + type : '');
+  el.textContent = msg;
+  document.getElementById('toast-container').appendChild(el);
+  setTimeout(() => el.remove(), 3500);
+}
+
+function setLoading(btn, loading) {
+  if (loading) { btn._label = btn.innerHTML; btn.innerHTML = '<div class="spinner"></div> Loading…'; btn.disabled = true; }
+  else { btn.innerHTML = btn._label; btn.disabled = false; }
+}
+
+async function apiResolve(query) {
+  const r = await fetch(`${API}/resolve`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({query}) });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Resolve failed'); }
+  return r.json();
+}
+
+async function apiDownload(videos, container, quality) {
+  const r = await fetch(`${API}/download`, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({videos, container, quality}) });
+  if (!r.ok) { const e = await r.json(); throw new Error(e.error || 'Download failed'); }
+  return r.json();
+}
+
+function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+function thumbHtml(v) {
+  if (v.thumbnail) return `<img class="video-thumb" src="${esc(v.thumbnail)}" loading="lazy" onerror="this.outerHTML='<div class=video-thumb-placeholder></div>'" />`;
+  return `<div class="video-thumb-placeholder"></div>`;
+}
+
+function renderSingleCard(v) {
+  return `<div style="display:flex;gap:14px;align-items:center;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:12px 14px;">
+    ${thumbHtml(v)}
+    <div style="flex:1;min-width:0;">
+      <div style="font-size:14px;font-weight:600;line-height:1.3;margin-bottom:4px;">${esc(v.title)}</div>
+      <div style="font-family:var(--mono);font-size:11px;color:var(--muted);">${v.channel ? esc(v.channel) + ' · ' : ''}${v.duration || ''}</div>
+    </div></div>`;
+}
+
+function renderVideoItem(v, idx, ns) {
+  return `<div class="video-item" id="${ns}-item-${idx}" onclick="toggleItem(${idx},'${ns}')">
+    <div class="video-check"><svg viewBox="0 0 12 12"><polyline points="1.5,6 4.5,9 10.5,3" stroke="white" stroke-width="2" fill="none"/></svg></div>
+    ${thumbHtml(v)}
+    <div class="video-info">
+      <div class="video-title">${esc(v.title)}</div>
+      <div class="video-meta">${v.duration || ''}${v.channel ? ' · ' + esc(v.channel) : ''}</div>
+    </div></div>`;
+}
+
+// Single panel
+async function resolveSingle(e) {
+  const url = document.getElementById('single-url').value.trim();
+  if (!url) { toast('Paste a URL first', 'error'); return; }
+  const btn = e.target.closest('button');
+  setLoading(btn, true);
+  try {
+    const data = await apiResolve(url);
+    singleVideo = data.videos[0];
+    document.getElementById('single-video-card').innerHTML = renderSingleCard(singleVideo);
+    document.getElementById('single-results').style.display = '';
+  } catch(err) { toast(err.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+async function downloadSingleResult() {
+  if (!singleVideo) return;
+  const container = document.getElementById('single-container').value;
+  const quality = document.getElementById('single-quality').value;
+  try {
+    const {job_ids} = await apiDownload([singleVideo], container, quality);
+    job_ids.forEach(id => trackJob(id, singleVideo.title));
+    switchTab('queue'); toast('Download queued!', 'success');
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+// Bulk panel
+async function resolveBulk(e) {
+  const raw = document.getElementById('bulk-urls').value.trim();
+  if (!raw) { toast('Paste some URLs first', 'error'); return; }
+  const urls = raw.split('\n').map(s => s.trim()).filter(Boolean);
+  if (!urls.length) { toast('No URLs found', 'error'); return; }
+  const btn = e.target.closest('button');
+  setLoading(btn, true);
+  bulkVideos = [];
+  try {
+    const results = await Promise.allSettled(urls.map(u => apiResolve(u)));
+    results.forEach(r => { if (r.status === 'fulfilled') bulkVideos.push(...r.value.videos); });
+    if (!bulkVideos.length) throw new Error('No videos found');
+    renderBulkList();
+    document.getElementById('bulk-results').style.display = '';
+  } catch(err) { toast(err.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+function renderBulkList() {
+  const list = document.getElementById('bulk-video-list');
+  list.innerHTML = bulkVideos.map((v,i) => renderVideoItem(v,i,'bulk')).join('');
+  document.getElementById('bulk-count').textContent = `${bulkVideos.length} video${bulkVideos.length!==1?'s':''}`;
+  bulkVideos.forEach((_,i) => document.getElementById(`bulk-item-${i}`)?.classList.add('selected'));
+  updateBulkSelCount();
+}
+
+function toggleItem(idx, ns) {
+  document.getElementById(`${ns}-item-${idx}`)?.classList.toggle('selected');
+  if (ns === 'bulk') updateBulkSelCount();
+  if (ns === 'channel') updateChannelSelCount();
+}
+
+function selectAllBulk(sel) {
+  bulkVideos.forEach((_,i) => document.getElementById(`bulk-item-${i}`)?.classList.toggle('selected', sel));
+  updateBulkSelCount();
+}
+
+function updateBulkSelCount() {
+  const n = document.querySelectorAll('#bulk-video-list .video-item.selected').length;
+  document.getElementById('bulk-sel-count').textContent = n ? `${n} selected` : '';
+}
+
+// Channel panel
+async function resolveChannel(e) {
+  const url = document.getElementById('channel-url').value.trim();
+  if (!url) { toast('Enter a channel or playlist URL', 'error'); return; }
+  const btn = e.target.closest('button');
+  setLoading(btn, true);
+  try {
+    const data = await apiResolve(url);
+    channelVideos = data.videos;
+    document.getElementById('channel-title').textContent = data.title || 'Videos';
+    renderChannelList();
+    document.getElementById('channel-results').style.display = '';
+  } catch(err) { toast(err.message, 'error'); }
+  finally { setLoading(btn, false); }
+}
+
+function renderChannelList() {
+  const list = document.getElementById('channel-video-list');
+  list.innerHTML = channelVideos.map((v,i) => renderVideoItem(v,i,'channel')).join('');
+  document.getElementById('channel-count').textContent = `${channelVideos.length} video${channelVideos.length!==1?'s':''}`;
+  updateChannelSelCount();
+}
+
+function selectAllChannel(sel) {
+  channelVideos.forEach((_,i) => document.getElementById(`channel-item-${i}`)?.classList.toggle('selected', sel));
+  updateChannelSelCount();
+}
+
+function updateChannelSelCount() {
+  const n = document.querySelectorAll('#channel-video-list .video-item.selected').length;
+  document.getElementById('channel-sel-count').textContent = n ? `${n} selected` : '';
+}
+
+// Download selected
+async function downloadSelected(ns) {
+  const allVideos = ns === 'bulk' ? bulkVideos : channelVideos;
+  const selected = [...document.querySelectorAll(`#${ns}-video-list .video-item.selected`)]
+    .map(el => allVideos[parseInt(el.id.split('-').pop())]).filter(Boolean);
+  if (!selected.length) { toast('Select at least one video', 'error'); return; }
+  const container = document.getElementById(`${ns}-container`).value;
+  const quality = document.getElementById(`${ns}-quality`).value;
+  try {
+    const {job_ids} = await apiDownload(selected, container, quality);
+    job_ids.forEach((id, i) => trackJob(id, selected[i].title));
+    switchTab('queue'); toast(`${selected.length} download${selected.length!==1?'s':''} queued!`, 'success');
+  } catch(err) { toast(err.message, 'error'); }
+}
+
+// Queue
+function trackJob(jobId, title) {
+  activeJobs[jobId] = {id:jobId, title, status:'queued', progress:0};
+  renderQueue();
+  if (!pollTimer) pollTimer = setInterval(pollJobs, 1200);
+}
+
+async function pollJobs() {
+  const ids = Object.keys(activeJobs);
+  if (!ids.length) { clearInterval(pollTimer); pollTimer = null; return; }
+  try {
+    const r = await fetch(`${API}/jobs?ids=${ids.join(',')}`);
+    const jobs = await r.json();
+    jobs.forEach(j => { activeJobs[j.id] = j; });
+    renderQueue();
+    if (jobs.every(j => j.status === 'done' || j.status === 'error')) { clearInterval(pollTimer); pollTimer = null; }
+  } catch(e) {}
+}
+
+function renderQueue() {
+  const list = document.getElementById('queue-list');
+  const jobs = Object.values(activeJobs);
+  if (!jobs.length) {
+    list.innerHTML = `<div class="empty-state"><svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><p>Downloads will appear here</p></div>`;
+    document.getElementById('queue-badge').style.display = 'none';
+    document.getElementById('queue-dot').style.display = 'none';
+    document.getElementById('queue-status-label').textContent = 'No downloads';
+    return;
+  }
+  const active = jobs.filter(j => j.status !== 'done' && j.status !== 'error').length;
+  document.getElementById('queue-dot').style.display = active ? '' : 'none';
+  document.getElementById('queue-status-label').textContent = active ? `${active} active` : `${jobs.filter(j=>j.status==='done').length} completed`;
+  const badge = document.getElementById('queue-badge');
+  badge.style.display = active ? '' : 'none';
+  badge.textContent = active;
+  list.innerHTML = jobs.map(j => {
+    const statusLabel = {queued:'Queued',downloading:'Downloading',processing:'Processing…',done:'Done',error:'Error'}[j.status]||j.status;
+    const pct = j.status==='done'?100:(j.progress||0);
+    const fillClass = j.status==='done'?'done':j.status==='error'?'error':'';
+    const dlBtn = j.status==='done' ? `<a href="${API}/download/${j.id}/file" class="btn btn-ghost btn-sm" download><svg width="11" height="11" viewBox="0 0 24 24" fill="currentColor"><path d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg> Save File</a>` : '';
+    const errMsg = j.error ? `<div style="font-family:var(--mono);font-size:11px;color:var(--accent);margin-top:6px;">${esc(j.error)}</div>` : '';
+    return `<div class="queue-item ${j.status}">
+      <div class="queue-row">
+        ${j.status==='downloading'||j.status==='processing'?'<div class="spinner"></div>':''}
+        <div class="queue-title">${esc(j.title)}</div>
+        <span class="queue-status ${j.status}">${statusLabel}${j.status==='downloading'&&pct?' '+pct+'%':''}</span>
+      </div>
+      <div class="progress-bar"><div class="progress-fill ${fillClass}" style="width:${pct}%"></div></div>
+      ${errMsg}${dlBtn?`<div class="queue-actions">${dlBtn}</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+function clearDone() {
+  Object.keys(activeJobs).forEach(id => {
+    if (activeJobs[id].status==='done'||activeJobs[id].status==='error') {
+      fetch(`${API}/jobs/${id}`,{method:'DELETE'}).catch(()=>{});
+      delete activeJobs[id];
+    }
+  });
+  renderQueue();
+}
+
+document.getElementById('single-url').addEventListener('keydown', e => { if(e.key==='Enter') resolveSingle(e); });
+document.getElementById('channel-url').addEventListener('keydown', e => { if(e.key==='Enter') resolveChannel(e); });
+</script>
+</body>
+</html>
